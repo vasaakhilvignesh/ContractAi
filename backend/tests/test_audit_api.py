@@ -25,7 +25,7 @@ def _make_user(role: str = "user") -> User:
     return User(
         id=uuid.uuid4(),
         email=f"{role}-{uuid.uuid4().hex[:6]}@example.com",
-        password_hash="hashed",
+        hashed_password="hashed",
         full_name="Test User",
         role=role,
         is_active=True,
