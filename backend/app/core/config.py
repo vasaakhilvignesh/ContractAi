@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     llm_provider: str = "gemini"
     llm_model: str = "gemini-3.8-flash"
     llm_temperature: float = 0.0
+    llm_thinking_level: str = "low"
+    llm_max_concurrency: int = 3
 
     # ----------------------------------------------------------------
     # Authentication & Security (Phase 13A)

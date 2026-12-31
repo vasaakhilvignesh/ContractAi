@@ -255,6 +255,58 @@ class TestGeminiStructuredOutputProvider:
         assert config.response_schema == SimpleTestEntity
         assert config.temperature == 0.0
         assert config.system_instruction == "You are a strict data extraction system."
+        assert config.thinking_config is not None
+        assert config.thinking_config.thinking_level.value == "LOW"
+
+    @pytest.mark.asyncio
+    async def test_thinking_config_omitted_when_disabled_or_non_gemini3(self):
+        """thinking_config is omitted if thinking_level is empty or model is not Gemini 3+."""
+        mock_response = MagicMock()
+        mock_response.text = '{"name": "No Thinking", "count": 1}'
+
+        mock_client = MagicMock()
+        mock_client.aio.models.generate_content = AsyncMock(return_value=mock_response)
+
+        provider_disabled = GeminiStructuredOutputProvider(
+            api_key="mock-gemini-key",
+            model_name="gemini-3.8-flash",
+            thinking_level="",
+            client=mock_client,
+        )
+        await provider_disabled.generate_structured(prompt="Test", schema=SimpleTestEntity)
+        assert mock_client.aio.models.generate_content.await_args.kwargs["config"].thinking_config is None
+
+        provider_other = GeminiStructuredOutputProvider(
+            api_key="mock-gemini-key",
+            model_name="gemini-2.5-flash",
+            thinking_level="low",
+            client=mock_client,
+        )
+        await provider_other.generate_structured(prompt="Test", schema=SimpleTestEntity)
+        assert mock_client.aio.models.generate_content.await_args.kwargs["config"].thinking_config is None
+
+    @pytest.mark.asyncio
+    async def test_retries_on_transient_rate_limit_error(self, monkeypatch):
+        """Retries transient 429/RESOURCE_EXHAUSTED errors with backoff before succeeding."""
+        from app.services import gemini_structured_output_provider as mod
+
+        sleep_mock = AsyncMock()
+        monkeypatch.setattr(mod.asyncio, "sleep", sleep_mock)
+
+        mock_response = MagicMock()
+        mock_response.text = '{"name": "Recovered", "count": 2}'
+
+        mock_client = MagicMock()
+        mock_client.aio.models.generate_content = AsyncMock(
+            side_effect=[RuntimeError("429 RESOURCE_EXHAUSTED"), mock_response]
+        )
+
+        provider = GeminiStructuredOutputProvider(api_key="mock-key", client=mock_client)
+        result = await provider.generate_structured(prompt="Test", schema=SimpleTestEntity)
+
+        assert result.name == "Recovered"
+        assert mock_client.aio.models.generate_content.await_count == 2
+        sleep_mock.assert_awaited_once_with(1.0)
 
     @pytest.mark.asyncio
     async def test_custom_temperature_and_extra_kwargs(self):

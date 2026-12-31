@@ -12,6 +12,7 @@ Guarantees:
   - Testable via dependency injection (mocked genai.Client).
 """
 
+import asyncio
 import logging
 import time
 from typing import Any, Type, TypeVar
@@ -34,6 +35,22 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
+_THINKING_LEVEL_MAP = {
+    "low": types.ThinkingLevel.LOW,
+    "medium": types.ThinkingLevel.MEDIUM,
+    "high": types.ThinkingLevel.HIGH,
+}
+
+_TRANSIENT_ERROR_MARKERS = ("429", "resource_exhausted", "503", "unavailable", "rate limit")
+_MAX_RETRY_ATTEMPTS = 3
+_RETRY_BASE_DELAY_SECONDS = 1.0
+
+
+def _is_transient_provider_error(exc: Exception) -> bool:
+    """Return True if the upstream error looks like a transient rate-limit or overload."""
+    msg = str(exc).lower()
+    return any(marker in msg for marker in _TRANSIENT_ERROR_MARKERS)
+
 
 class GeminiStructuredOutputProvider(StructuredLLMProvider):
     """
@@ -45,12 +62,16 @@ class GeminiStructuredOutputProvider(StructuredLLMProvider):
         api_key: str | None = None,
         model_name: str | None = None,
         temperature: float | None = None,
+        thinking_level: str | None = None,
         client: genai.Client | None = None,
     ) -> None:
         self._api_key = api_key if api_key is not None else settings.gemini_api_key
         self._model_name = model_name or settings.llm_model or "gemini-3.8-flash"
         self._temperature = (
             temperature if temperature is not None else settings.llm_temperature
+        )
+        self._thinking_level = (
+            thinking_level if thinking_level is not None else settings.llm_thinking_level
         )
 
         if client is not None:
@@ -69,6 +90,10 @@ class GeminiStructuredOutputProvider(StructuredLLMProvider):
     @property
     def temperature(self) -> float:
         return self._temperature
+
+    @property
+    def thinking_level(self) -> str:
+        return self._thinking_level
 
     async def generate_structured(
         self,
@@ -100,6 +125,17 @@ class GeminiStructuredOutputProvider(StructuredLLMProvider):
         if system_instruction is not None:
             config_args["system_instruction"] = system_instruction
 
+        # Apply configurable thinking level on Gemini 3+ models (low reduces latency)
+        normalized_level = (self._thinking_level or "").strip().lower()
+        if (
+            normalized_level in _THINKING_LEVEL_MAP
+            and self._model_name.lower().startswith("gemini-3")
+            and "thinking_config" not in kwargs
+        ):
+            config_args["thinking_config"] = types.ThinkingConfig(
+                thinking_level=_THINKING_LEVEL_MAP[normalized_level]
+            )
+
         # Merge any caller-provided config options
         for k, v in kwargs.items():
             if k not in config_args and v is not None:
@@ -108,18 +144,40 @@ class GeminiStructuredOutputProvider(StructuredLLMProvider):
         config = types.GenerateContentConfig(**config_args)
 
         _call_start = time.perf_counter()
-        try:
-            response = await self._client.aio.models.generate_content(
-                model=self._model_name,
-                contents=prompt,
-                config=config,
-            )
-        except Exception as exc:
+        response = None
+        last_exc: Exception | None = None
+
+        for attempt in range(1, _MAX_RETRY_ATTEMPTS + 1):
+            try:
+                response = await self._client.aio.models.generate_content(
+                    model=self._model_name,
+                    contents=prompt,
+                    config=config,
+                )
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                if attempt < _MAX_RETRY_ATTEMPTS and _is_transient_provider_error(exc):
+                    delay = _RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
+                    logger.warning(
+                        "Transient Gemini error (%s) on attempt %d/%d for model '%s'; retrying in %.1fs",
+                        type(exc).__name__,
+                        attempt,
+                        _MAX_RETRY_ATTEMPTS,
+                        self._model_name,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                break
+
+        if last_exc is not None:
             _call_ms = round((time.perf_counter() - _call_start) * 1000, 2)
             logger.error(
                 "Gemini API structured call failed for model '%s': %s",
                 self._model_name,
-                type(exc).__name__,
+                type(last_exc).__name__,
             )
             log_operation_result(
                 operation="gemini_structured_llm_call",
@@ -128,13 +186,13 @@ class GeminiStructuredOutputProvider(StructuredLLMProvider):
                 metadata={
                     "model": self._model_name,
                     "schema": schema.__name__,
-                    "error_type": type(exc).__name__,
+                    "error_type": type(last_exc).__name__,
                 },
                 level=logging.ERROR,
             )
             raise StructuredOutputProviderError(
-                f"Gemini API structured generation failed ({type(exc).__name__}): {str(exc)}"
-            ) from exc
+                f"Gemini API structured generation failed ({type(last_exc).__name__}): {str(last_exc)}"
+            ) from last_exc
 
         _call_ms = round((time.perf_counter() - _call_start) * 1000, 2)
 

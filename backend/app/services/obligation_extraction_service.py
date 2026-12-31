@@ -12,12 +12,15 @@ Key Guarantees:
   - Robust handling of LLM outputs via Phase 6A structured output validation.
 """
 
+import asyncio
 from collections import Counter
 import logging
 from typing import Optional
 import uuid
 
 from sqlalchemy.orm import Session
+
+from app.core.config import settings
 
 from app.models.clause import Clause
 from app.models.contract import Contract
@@ -209,9 +212,17 @@ async def extract_contract_obligations(
 
         persisted_obligations: list[Obligation] = []
 
-        for clause in clauses:
-            extracted_items = await extract_obligations_from_clause(clause, llm_provider)
+        # Run LLM calls with bounded concurrency; write to SQLAlchemy session sequentially.
+        max_concurrency = max(1, settings.llm_max_concurrency)
+        semaphore = asyncio.Semaphore(max_concurrency)
 
+        async def _extract_clause(clause_obj: Clause) -> list[ExtractedObligationLLM]:
+            async with semaphore:
+                return await extract_obligations_from_clause(clause_obj, llm_provider)
+
+        extracted_batches = await asyncio.gather(*(_extract_clause(c) for c in clauses))
+
+        for clause, extracted_items in zip(clauses, extracted_batches):
             for item in extracted_items:
                 obligation_type_val = (
                     item.obligation_type.value
