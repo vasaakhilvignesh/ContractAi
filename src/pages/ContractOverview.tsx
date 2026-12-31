@@ -312,7 +312,7 @@ export default function ContractOverview() {
           {[
             { label: "Overall Risk", value: contract.riskLevel.charAt(0).toUpperCase() + contract.riskLevel.slice(1), color: contract.riskLevel === "critical" ? "text-red-600" : contract.riskLevel === "high" ? "text-orange-600" : "text-slate-700" },
             { label: "Renewal Date", value: contract.renewalDate, color: "text-slate-700" },
-            { label: "Extracted Clauses", value: String(contractClauses.length || 8), color: "text-slate-700" },
+            { label: "Extracted Clauses", value: String(contractClauses.length), color: "text-slate-700" },
             { label: "Active Obligations", value: String(contractObligations.length || contract.obligations), color: "text-slate-700" },
             { label: "Risk Signals", value: String(contractRisks.length), color: contractRisks.length > 0 ? "text-orange-600" : "text-slate-700" },
           ].map((item) => (

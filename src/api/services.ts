@@ -105,17 +105,17 @@ export const contractsApi = {
     }),
 
   extractClauses: (contractId: string) =>
-    apiRequest<any>(`/contracts/${contractId}/clauses/extract`, {
+    apiRequest<any>(`/contracts/${contractId}/extract-clauses`, {
       method: "POST",
     }),
 
   extractObligations: (contractId: string) =>
-    apiRequest<any>(`/contracts/${contractId}/obligations/extract`, {
+    apiRequest<any>(`/contracts/${contractId}/extract-obligations`, {
       method: "POST",
     }),
 
   extractFacts: (contractId: string) =>
-    apiRequest<any>(`/contracts/${contractId}/facts/extract`, {
+    apiRequest<any>(`/contracts/${contractId}/extract-facts`, {
       method: "POST",
     }),
 
