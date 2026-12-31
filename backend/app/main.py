@@ -138,9 +138,18 @@ def create_app() -> FastAPI:
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         masked_error = mask_secrets(str(exc))
+        headers: dict[str, str] = {}
+        origin = request.headers.get("origin")
+        if origin and origin in cors_allowed_origins:
+            # ServerErrorMiddleware wraps CORSMiddleware, so attach CORS headers
+            # explicitly to prevent browsers from masking 500s as "Failed to fetch".
+            headers["Access-Control-Allow-Origin"] = origin
+            headers["Access-Control-Allow-Credentials"] = "true"
+            headers["Vary"] = "Origin"
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"detail": f"Internal server error: {masked_error}"},
+            headers=headers,
         )
 
     # ----------------------------------------------------------------
