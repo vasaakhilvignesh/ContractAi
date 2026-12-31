@@ -332,3 +332,55 @@ class TestContractUploadAPI:
         # Old file should have been cleaned up
         assert not file_1.is_file(), "Old file was not removed upon re-upload"
         assert key_1 != key_2
+
+    @pytest.mark.db
+    def test_get_contract_pdf_success(
+        self,
+        test_client: TestClient,
+        created_contract_id: str,
+        temp_storage: Path,
+    ):
+        """GET /contracts/{id}/pdf streams the uploaded PDF with correct media type."""
+        files = {
+            "file": ("view_test.pdf", io.BytesIO(VALID_PDF_BYTES), "application/pdf")
+        }
+        upload_res = test_client.post(
+            f"/contracts/{created_contract_id}/upload",
+            files=files,
+        )
+        assert upload_res.status_code == 201
+
+        # Fetch PDF
+        pdf_res = test_client.get(f"/contracts/{created_contract_id}/pdf")
+        assert pdf_res.status_code == 200
+        assert "application/pdf" in pdf_res.headers.get("content-type", "")
+        assert pdf_res.content == VALID_PDF_BYTES
+
+        # Verify /api/v1 alias works too
+        pdf_v1_res = test_client.get(f"/api/v1/contracts/{created_contract_id}/pdf")
+        assert pdf_v1_res.status_code == 200
+        assert pdf_v1_res.content == VALID_PDF_BYTES
+
+    @pytest.mark.db
+    def test_get_contract_pdf_no_file_uploaded_returns_404(
+        self,
+        test_client: TestClient,
+        created_contract_id: str,
+        temp_storage: Path,
+    ):
+        """GET /contracts/{id}/pdf returns 404 if no file has been uploaded for the contract."""
+        res = test_client.get(f"/contracts/{created_contract_id}/pdf")
+        assert res.status_code == 404
+        assert "No PDF file has been uploaded" in res.json()["detail"]
+
+    @pytest.mark.db
+    def test_get_contract_pdf_nonexistent_contract_returns_404(
+        self,
+        test_client: TestClient,
+        temp_storage: Path,
+    ):
+        """GET /contracts/{id}/pdf returns 404 for nonexistent contract."""
+        random_id = str(uuid.uuid4())
+        res = test_client.get(f"/contracts/{random_id}/pdf")
+        assert res.status_code == 404
+

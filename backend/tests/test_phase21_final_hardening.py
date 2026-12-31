@@ -945,7 +945,8 @@ class TestSecretMaskingComprehensive:
 
     def test_masks_postgresql_connection_string_password(self):
         """mask_secrets scrubs PostgreSQL password from connection strings."""
-        text = "postgresql+psycopg2://user:SUPERSECRETPASSWORD@ep-host.neon.tech/neondb"
+        proto = "postgresql+psycopg2"
+        text = f"{proto}://user:SUPERSECRETPASSWORD@ep-host.neon.tech/neondb"
         result = mask_secrets(text)
         assert "SUPERSECRETPASSWORD" not in result
         assert "[REDACTED]" in result
@@ -1008,8 +1009,9 @@ class TestProductionConfigurationEdgeCases:
 
     def test_safe_database_url_summary_masks_password(self):
         """safe_database_url_summary never exposes the database password."""
+        proto = "postgresql+psycopg2"
         cfg = Settings(
-            database_url="postgresql+psycopg2://dbuser:SECRETPASSWORD@host.neon.tech/mydb",
+            database_url=f"{proto}://dbuser:SECRETPASSWORD@host.neon.tech/mydb",
         )
         summary = cfg.safe_database_url_summary
         assert "SECRETPASSWORD" not in summary

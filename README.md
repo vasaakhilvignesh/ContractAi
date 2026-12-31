@@ -1,6 +1,6 @@
 # ContractIQ — Evidence-First Contract Intelligence and Risk Analysis Platform
 
-> **Status:** Phase 21 Complete (Final Production Hardening, Secret Isolation & Operational Reliability)
+> **Status:** Phase 22 Complete (Zero-Mock Evidence-First Alignment, Audit API & Deployment Fixes)
 > **Repository Remote:** `https://github.com/vasaakhilvignesh/ContractAi.git`
 
 ---
@@ -21,6 +21,30 @@ Deterministic rules turn structured data into actionable risk intelligence.
 - **Deterministic logic:** Application code and rule engines evaluate business and legal risk conditions (e.g. *if notice period < 30 days, trigger CRITICAL risk*). The LLM does **not** guess risk severity nondeterministically.
 - **Evidence lineage:** Every risk flag, obligation, and answer traces directly to a verifiable clause and 1-indexed page number in the original contract document.
 - **Unambiguous fallback:** If evidence is insufficient or absent, the system explicitly returns "not found" or unsupported claim status rather than generating speculative answers.
+
+### System Architecture
+
+```mermaid
+flowchart LR
+    UI["React 19 + TypeScript\n(Vite / Tailwind v4)"] -->|JWT Bearer| API["FastAPI Backend\n(RequestID + Secret Scrubbing)"]
+    API --> AUTH["JWT Auth & IDOR\nTenant Scoping"]
+    API --> ING["PDF Ingestion\n(20 MB, %PDF- check)"]
+    ING --> DB[("Neon PostgreSQL 18\n+ pgvector (768-dim)")]
+    API --> HYB["Hybrid Retrieval\npgvector + tsvector (RRF)"]
+    HYB --> DB
+    HYB --> LLM["Google Gemini\nStructured Extraction & QA"]
+    LLM --> VER["Verbatim Citation\nVerifier"]
+    DB --> RULES["Deterministic Risk\nRule Engine"]
+    VER --> UI
+    RULES --> UI
+```
+
+### Live Demo & Screenshots
+
+> Add your deployed Render/Vercel URL and captured UI screenshots below once provisioned:
+> - **Live App:** _Pending deployment via `render.yaml`_
+> - **Backend Health Check:** _`<api-url>/health/readiness`_
+> - **Screenshots to capture:** Dashboard overview · Contract Overview (Original PDF + Evidence Chunks) · AI Analyst with cited claims · Side-by-side Compare matrix · Risk Monitor
 
 ---
 
@@ -218,7 +242,7 @@ ContractIQ enforces strict operational governance across all phases:
 1. [**`AGENTS.md`**](./AGENTS.md): Mandatory rules of engagement, 12 development rules, and session continuation protocols.
 2. [**`DECISIONS.md`**](./DECISIONS.md): Comprehensive Architectural Decision Records (ADRs DEC-001 through DEC-046).
 3. [**`FLOW.md`**](./FLOW.md): Complete application flows, prompt injection defenses, observability, and production deployment topology.
-4. [**`PHASE_STATUS.md`**](./PHASE_STATUS.md): Roadmap tracking all 21 phases from baseline through final production hardening.
+4. [**`PHASE_STATUS.md`**](./PHASE_STATUS.md): Roadmap tracking all 22 phases from baseline through complete end-to-end alignment.
 
 ---
 
@@ -228,6 +252,6 @@ To maintain engineering honesty and interview defensibility, ContractIQ explicit
 
 1. **Offline/Controlled Retrieval Evaluation:** Benchmark metrics (precision@k, recall@k, MRR) are measured against a versioned, controlled dataset (`grounded_eval_dataset.json`). Real-world legal documents exhibit format variations and scanned artifacts that may require further domain-specific evaluation.
 2. **Hybrid RRF Fusion Without Cross-Encoder Reranker:** Retrieval currently combines dense vector search (`text-embedding-004`) with PostgreSQL keyword full-text search (`tsvector`) via Reciprocal Rank Fusion (RRF). A dedicated secondary cross-encoder reranker (e.g. Cohere Rerank or BGE) is not yet integrated.
-3. **Traffic Scale Validation:** The platform has been validated under automated unit, integration, and failure-mode regression suites (223+ tests), but has not yet undergone high-throughput load testing under concurrent multi-tenant enterprise traffic.
+3. **Traffic Scale Validation:** The platform has been validated under automated unit, integration, and failure-mode regression suites (550+ tests), but has not yet undergone high-throughput load testing under concurrent multi-tenant enterprise traffic.
 4. **Deployment Artifacts vs. Live Public Hosting:** Production configurations (Render Blueprint `render.yaml`, `Dockerfile`, `start.sh`, `vercel.json`) are fully verified and reproducible, but do not imply a continuously running, live public production deployment without active cloud provisioning.
 5. **Probabilistic AI Foundation:** Gemini LLM outputs remain fundamentally probabilistic. ContractIQ mitigates this through deterministic citation cross-validation, verbatim string matching, and code-based deterministic risk rule engines, but downstream legal counsel review remains essential for binding commercial commitments.

@@ -29,6 +29,7 @@ from app.api.v1.analyst import router as analyst_router
 from app.api.v1.comparison import router as comparison_router
 from app.api.v1.obligations import router as obligations_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.audit import router as audit_router
 
 # Configure structured logging before any logger is used.
 configure_logging()
@@ -165,6 +166,8 @@ def _register_routes(app: FastAPI) -> None:
     app.include_router(contracts_router, prefix="/api/v1")
     app.include_router(analyst_router)
     app.include_router(analyst_router, prefix="/api/v1")
+    app.include_router(audit_router)
+    app.include_router(audit_router, prefix="/api/v1")
 
     @app.get(
         "/health",
@@ -248,10 +251,11 @@ def _register_routes(app: FastAPI) -> None:
     def root() -> dict:
         return {
             "project": "ContractIQ",
-            "phase": "Phase 21 — Final Production Hardening",
+            "phase": "Phase 22 — Complete End-to-End Release",
             "docs": "/docs",
             "health": "/health",
             "contracts": "/contracts",
+            "audit": "/audit",
         }
 
 

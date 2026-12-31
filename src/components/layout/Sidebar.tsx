@@ -138,25 +138,30 @@ export function Sidebar() {
 
       {/* Bottom */}
       <div className="border-t border-white/10 p-3 space-y-0.5">
-        {["Settings", "Help"].map((item) => (
-          <button
-            key={item}
-            className="w-full flex items-center gap-3 px-3 py-2 text-white/50 hover:text-white/80 text-sm rounded hover:bg-white/8 transition-colors"
-          >
-            {item === "Settings" ? (
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.5"/>
-                <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.5 1.5M11.5 11.5L13 13M3 13l1.5-1.5M11.5 4.5L13 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
-                <path d="M8 11v-1M8 8.5C8 7 9.5 6.5 9.5 5.5A1.5 1.5 0 006.5 5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-              </svg>
-            )}
-            {item}
-          </button>
-        ))}
+        <NavLink
+          to="/settings"
+          className={({ isActive }) =>
+            isActive
+              ? "w-full flex items-center gap-3 px-3 py-2 text-white bg-white/10 text-sm font-medium rounded transition-colors"
+              : "w-full flex items-center gap-3 px-3 py-2 text-white/50 hover:text-white/80 text-sm rounded hover:bg-white/8 transition-colors"
+          }
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.5"/>
+            <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.5 1.5M11.5 11.5L13 13M3 13l1.5-1.5M11.5 4.5L13 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+          </svg>
+          Settings
+        </NavLink>
+        <button
+          key="Help"
+          className="w-full flex items-center gap-3 px-3 py-2 text-white/50 hover:text-white/80 text-sm rounded hover:bg-white/8 transition-colors"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
+            <path d="M8 11v-1M8 8.5C8 7 9.5 6.5 9.5 5.5A1.5 1.5 0 006.5 5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+          </svg>
+          Help
+        </button>
         <div className="flex items-center gap-2.5 px-3 py-2 mt-1">
           <div className="w-7 h-7 rounded-full bg-[var(--accent)] flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
             {initials}

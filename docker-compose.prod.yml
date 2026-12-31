@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # ContractIQ — Production Docker Compose (Phase 20D)
 #
 # Runs the containerized backend with production environment
@@ -17,10 +17,10 @@ services:
     environment:
       - APP_ENV=production
       - APP_DEBUG=false
-      - DATABASE_URL=
-      - GEMINI_API_KEY=
-      - JWT_SECRET_KEY=
-      - CORS_ORIGINS=
+      - DATABASE_URL=${DATABASE_URL}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - CORS_ORIGINS=${CORS_ORIGINS}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/liveness"]
       interval: 30s

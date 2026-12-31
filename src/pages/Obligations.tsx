@@ -1,8 +1,7 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { contractsApi, obligationsApi } from "../api/services";
 import type { ContractResponse, ObligationDetailResponse } from "../api/types";
-import { obligations as mockObligations } from "../data/mock";
 import { StatusBadge, PriorityBadge } from "../components/ui/Badge";
 
 export default function Obligations() {
@@ -12,8 +11,11 @@ export default function Obligations() {
   const [selected, setSelected] = useState<string | null>(null);
   const [allObligations, setAllObligations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     contractsApi
       .list({ limit: 50 })
       .then(async (contractsRes) => {
@@ -22,7 +24,7 @@ export default function Obligations() {
             obligationsApi
               .query(c.id)
               .then((res) =>
-                res.obligations.map((o: ObligationDetailResponse) => ({
+                (res.obligations || []).map((o: ObligationDetailResponse) => ({
                   id: o.id,
                   contractId: o.contract_id,
                   contractName: c.title,
@@ -43,17 +45,14 @@ export default function Obligations() {
 
           const results = await Promise.all(obPromises);
           const flattened = results.flat();
-          if (flattened.length > 0) {
-            setAllObligations(flattened);
-          } else {
-            setAllObligations(mockObligations);
-          }
+          setAllObligations(flattened);
         } else {
-          setAllObligations(mockObligations);
+          setAllObligations([]);
         }
       })
-      .catch(() => {
-        setAllObligations(mockObligations);
+      .catch((err: any) => {
+        setError(err?.message || "Failed to load contract obligations.");
+        setAllObligations([]);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -79,6 +78,12 @@ export default function Obligations() {
         <h1 className="text-xl font-bold text-slate-900 tracking-tight">Obligation Center</h1>
         <p className="text-sm text-slate-500 mt-0.5">Track and manage contractual obligations with deterministic evidence</p>
       </div>
+
+      {error && (
+        <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
+          {error}
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-4 gap-3 mb-6">
@@ -147,7 +152,9 @@ export default function Obligations() {
                   {filtered.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-12 text-center text-slate-400 text-xs">
-                        No obligations match the current filters.
+                        {allObligations.length === 0
+                          ? "No contractual obligations found for your contracts. Extract obligations from uploaded contracts to track them here."
+                          : "No obligations match the current filters."}
                       </td>
                     </tr>
                   ) : (
@@ -162,7 +169,18 @@ export default function Obligations() {
                         <td className="px-4 py-3 font-medium text-slate-900 text-xs max-w-xs leading-snug">
                           {ob.description}
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-600">{ob.vendor}</td>
+                        <td className="px-4 py-3 text-xs">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/contracts/${ob.contractId}`);
+                            }}
+                            className="text-[var(--accent)] hover:underline font-medium text-left truncate max-w-[160px] block"
+                            title={`View contract: ${ob.contractName || ob.vendor}`}
+                          >
+                            {ob.vendor}
+                          </button>
+                        </td>
                         <td className="px-4 py-3 text-xs text-slate-500">{ob.responsibleParty}</td>
                         <td className="px-4 py-3 text-xs text-slate-500 font-mono">{ob.dueDate}</td>
                         <td className="px-4 py-3">
@@ -204,7 +222,7 @@ export default function Obligations() {
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   {[
-                    { label: "Contract", value: selectedOb.vendor },
+                    { label: "Contract", value: selectedOb.contractName || selectedOb.vendor },
                     { label: "Responsible", value: selectedOb.responsibleParty },
                     { label: "Due Date", value: selectedOb.dueDate },
                     { label: "Frequency", value: selectedOb.frequency },

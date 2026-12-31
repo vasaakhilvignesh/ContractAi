@@ -13,6 +13,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -315,6 +316,57 @@ async def upload_contract_pdf(
         storage_key=updated_contract.file_storage_key or storage_key,
         processing_status=updated_contract.processing_status,
         uploaded_at=updated_contract.updated_at,
+    )
+
+
+@router.get(
+    "/{contract_id}/pdf",
+    status_code=status.HTTP_200_OK,
+    summary="Download or stream the original uploaded contract PDF",
+    description=(
+        "Securely retrieves and streams the original uploaded contract PDF document. "
+        "Enforces authentication, contract ownership access control, and storage path traversal prevention."
+    ),
+)
+def get_contract_pdf(
+    contract_id: uuid.UUID,
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    """Stream or view the original uploaded contract PDF."""
+    db_contract = contract_service.get_contract(db=db, contract_id=contract_id)
+    if not db_contract:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Contract with id '{contract_id}' not found",
+        )
+    verify_contract_access(db_contract, current_user)
+
+    if not db_contract.file_storage_key:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No PDF file has been uploaded for contract '{contract_id}'",
+        )
+
+    try:
+        resolved_path = pdf_extraction_service.resolve_pdf_path(db_contract.file_storage_key)
+    except pdf_extraction_service.PDFNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Physical contract PDF file not found on disk.",
+        )
+    except pdf_extraction_service.PDFPathTraversalError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Storage path security violation: storage key attempts directory traversal.",
+        )
+
+    clean_file_name = db_contract.file_name or f"contract_{contract_id}.pdf"
+    return FileResponse(
+        path=resolved_path,
+        media_type="application/pdf",
+        filename=clean_file_name,
+        content_disposition_type="inline",
     )
 
 

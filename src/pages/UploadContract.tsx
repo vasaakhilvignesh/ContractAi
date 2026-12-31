@@ -21,8 +21,9 @@ export default function UploadContract() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [stage, setStage] = useState<"upload" | "metadata" | "processing" | "done">("upload");
+  const [stage, setStage] = useState<"upload" | "metadata" | "processing" | "partial_failure" | "done">("upload");
   const [processingStep, setProcessingStep] = useState(0);
+  const [failedStep, setFailedStep] = useState<number | null>(null);
   const [createdContractId, setCreatedContractId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [metadata, setMetadata] = useState({
@@ -58,10 +59,15 @@ export default function UploadContract() {
     if (!file) return;
     setStage("processing");
     setProcessingStep(0);
+    setFailedStep(null);
     setError(null);
+
+    let currentStep = 0;
+    let contractId: string | null = null;
 
     try {
       // 1. Create contract record
+      currentStep = 0;
       const contract = await contractsApi.create({
         title: metadata.name,
         vendor: metadata.vendor || null,
@@ -69,55 +75,47 @@ export default function UploadContract() {
         effective_date: metadata.effectiveDate || null,
         expiry_date: metadata.expirationDate || null,
       });
+      contractId = contract.id;
       setCreatedContractId(contract.id);
       setProcessingStep(1);
 
       // 2. Upload PDF
+      currentStep = 1;
       await contractsApi.uploadPdf(contract.id, file);
       setProcessingStep(2);
 
-      // 3. Extract text
-      try {
-        await contractsApi.extractText(contract.id);
-        setProcessingStep(3);
+      // 3–9. Extraction, chunking, embedding, structured extraction, and risk evaluation
+      const downstreamSteps: Array<() => Promise<any>> = [
+        () => contractsApi.extractText(contract.id),
+        () => contractsApi.chunk(contract.id),
+        () => contractsApi.embed(contract.id),
+        () => contractsApi.extractClauses(contract.id),
+        () => contractsApi.extractObligations(contract.id),
+        () => contractsApi.extractFacts(contract.id),
+        () => contractsApi.evaluateRisks(contract.id),
+      ];
 
-        // 4. Chunk
-        await contractsApi.chunk(contract.id);
-        setProcessingStep(4);
-
-        // 5. Embed
-        await contractsApi.embed(contract.id);
-        setProcessingStep(5);
-
-        // 6. Clauses
-        await contractsApi.extractClauses(contract.id);
-        setProcessingStep(6);
-
-        // 7. Obligations
-        await contractsApi.extractObligations(contract.id);
-        setProcessingStep(7);
-
-        // 8. Facts
-        await contractsApi.extractFacts(contract.id);
-        setProcessingStep(8);
-
-        // 9. Risk Rules
-        await contractsApi.evaluateRisks(contract.id);
-        setProcessingStep(9);
-      } catch (pipelineErr) {
-        console.warn("Pipeline background step simulated or partial:", pipelineErr);
-        // Continue to finish if basic upload was successful
-        setProcessingStep(9);
+      for (let i = 0; i < downstreamSteps.length; i++) {
+        currentStep = i + 2;
+        setProcessingStep(currentStep);
+        await downstreamSteps[i]();
       }
 
+      setProcessingStep(9);
       setStage("done");
     } catch (err: any) {
-      if (err instanceof ApiError) {
-        setError(err.message);
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : "Processing failed. Please verify backend connectivity and API configuration.";
+      setError(message);
+
+      if (contractId && currentStep >= 2) {
+        setFailedStep(currentStep);
+        setStage("partial_failure");
       } else {
-        setError("Failed to upload contract. Please verify backend connectivity.");
+        setStage("metadata");
       }
-      setStage("metadata");
     }
   }
 
@@ -138,7 +136,9 @@ export default function UploadContract() {
       {/* Progress Steps */}
       <div className="flex items-center gap-2 mb-6">
         {["Upload PDF", "Add Metadata", "Processing", "Complete"].map((step, i) => {
-          const stageIndex = ["upload", "metadata", "processing", "done"].indexOf(stage);
+          const stageIndex = ["upload", "metadata", "processing", "done"].indexOf(
+            stage === "partial_failure" ? "processing" : stage
+          );
           const isActive = i === stageIndex;
           const isDone = i < stageIndex;
           return (
@@ -188,7 +188,7 @@ export default function UploadContract() {
               <p className="text-base font-semibold text-slate-800">Drag and drop your contract PDF</p>
               <p className="text-sm text-slate-400 mt-1">or click to browse files</p>
             </div>
-            <p className="text-xs text-slate-400 bg-slate-50 px-3 py-1.5 rounded border border-[var(--border)]">PDF only · Max 50MB</p>
+            <p className="text-xs text-slate-400 bg-slate-50 px-3 py-1.5 rounded border border-[var(--border)]">PDF only · Max 20MB</p>
           </div>
         </div>
       )}
@@ -324,6 +324,36 @@ export default function UploadContract() {
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Stage: Partial Failure (PDF saved, downstream pipeline step failed) */}
+      {stage === "partial_failure" && (
+        <div className="bg-white border border-amber-200 rounded-lg p-8 text-center">
+          <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke="#D97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </div>
+          <h3 className="text-lg font-bold text-slate-900 mb-2">PDF Uploaded — Analysis Incomplete</h3>
+          <p className="text-sm text-slate-600 mb-1">{metadata.name}</p>
+          <p className="text-xs text-amber-700 mb-6">
+            Stopped at step {failedStep !== null ? `${failedStep + 1} (${pipelineSteps[failedStep]})` : "analysis"}. Your PDF was saved, so you can open the contract and inspect or re-run extraction steps.
+          </p>
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={() => navigate("/contracts")}
+              className="px-4 py-2 border border-[var(--border)] text-sm text-slate-700 font-medium rounded hover:bg-slate-50 transition-colors"
+            >
+              Back to Contracts
+            </button>
+            <button
+              onClick={() => navigate(createdContractId ? `/contracts/${createdContractId}` : "/contracts")}
+              className="px-4 py-2 bg-[var(--primary)] text-white text-sm font-medium rounded hover:bg-[#16304f] transition-colors"
+            >
+              Open Contract
+            </button>
           </div>
         </div>
       )}

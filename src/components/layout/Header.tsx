@@ -10,6 +10,7 @@ const breadcrumbMap: Record<string, string[]> = {
   "/compare": ["Compare"],
   "/analyst": ["AI Analyst"],
   "/audit": ["Audit Log"],
+  "/settings": ["Settings"],
 };
 
 export function Header() {

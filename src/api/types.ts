@@ -259,3 +259,23 @@ export interface ContractChunkListResponse {
   limit: number;
   offset: number;
 }
+
+export interface AuditEventResponse {
+  id: string;
+  user_id: string | null;
+  actor: string;
+  event_type: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  contract_id: string | null;
+  details: string | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface AuditEventListResponse {
+  items: AuditEventResponse[];
+  total: number;
+  limit: number;
+  offset: number;
+}

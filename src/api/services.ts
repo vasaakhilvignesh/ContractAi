@@ -2,7 +2,7 @@
  * ContractIQ — Service Endpoints Implementation
  */
 
-import { apiRequest } from "./client";
+import { apiRequest, tokenStorage, API_BASE_URL } from "./client";
 import type {
   UserResponse,
   TokenResponse,
@@ -17,6 +17,7 @@ import type {
   ContractClauseListResponse,
   ContractFactListResponse,
   ContractChunkListResponse,
+  AuditEventListResponse,
 } from "./types";
 
 export const authApi = {
@@ -73,6 +74,19 @@ export const contractsApi = {
       method: "POST",
       body: formData,
     });
+  },
+
+  getPdfBlob: async (contractId: string): Promise<Blob> => {
+    const token = tokenStorage.get();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${API_BASE_URL}/contracts/${contractId}/pdf`, { headers });
+    if (!res.ok) {
+      throw new Error(`Failed to load contract PDF (${res.status})`);
+    }
+    return res.blob();
   },
 
   extractText: (contractId: string) =>
@@ -139,11 +153,34 @@ export const contractsApi = {
 };
 
 export const analystApi = {
-  query: (data: { contract_ids: string[]; query: string; top_k_per_contract?: number; include_debug?: boolean }) =>
-    apiRequest<AnalystQueryResponse>("/analyst/query", {
+  querySingle: (
+    contractId: string,
+    data: { query: string; top_k?: number; min_score_threshold?: number; include_debug?: boolean }
+  ) =>
+    apiRequest<AnalystQueryResponse>(`/analyst/contracts/${contractId}/query`, {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  queryCross: (
+    data: { contract_ids: string[]; query: string; top_k_per_contract?: number; min_score_threshold?: number; include_debug?: boolean }
+  ) =>
+    apiRequest<AnalystQueryResponse>("/analyst/query/cross", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  query: (data: { contract_ids: string[]; query: string; top_k_per_contract?: number; min_score_threshold?: number; include_debug?: boolean }) => {
+    if (data.contract_ids.length === 1) {
+      return analystApi.querySingle(data.contract_ids[0], {
+        query: data.query,
+        top_k: data.top_k_per_contract,
+        min_score_threshold: data.min_score_threshold,
+        include_debug: data.include_debug,
+      });
+    }
+    return analystApi.queryCross(data);
+  },
 };
 
 export const comparisonApi = {
@@ -178,4 +215,17 @@ export const obligationsApi = {
 
   getDetail: (contractId: string, obligationId: string) =>
     apiRequest<any>(`/contracts/${contractId}/obligations/${obligationId}`),
+};
+
+export const auditApi = {
+  list: (params?: { event_type?: string; contract_id?: string; search?: string; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.event_type) query.set("event_type", params.event_type);
+    if (params?.contract_id) query.set("contract_id", params.contract_id);
+    if (params?.search) query.set("search", params.search);
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.offset !== undefined) query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return apiRequest<AuditEventListResponse>(`/audit${qs ? `?${qs}` : ""}`);
+  },
 };

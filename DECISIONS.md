@@ -428,6 +428,24 @@ Format for each record:
 
 ---
 
+### DEC-047: Master Bug-Fix Remediation (Settings, PDF Evidence Viewer, Library Consistency, Comparison Matrix, and Analyst Single/Cross Routing)
+- **Decision:** Execute targeted fixes for the 6 reported application bugs across the existing backend and frontend while strictly preserving existing API contracts, database schema, authentication/ownership model, and deterministic business logic:
+  1. **Settings Navigation & Profile Page:** Implemented `/settings` route, `Settings.tsx` component, sidebar navigation link, and header breadcrumbs for authenticated user profile review, workspace status, and security hygiene (without building an unrequested admin portal).
+  2. **PDF Evidence Viewer:** Added `GET /contracts/{contract_id}/pdf` endpoint returning `FileResponse` with tenant ownership verification (`verify_contract_access`) and path traversal security. Updated `ContractOverview.tsx` to display original contract PDFs in an embedded preview alongside extracted evidence chunks.
+  3. **Obligation Center & Library Data Consistency:** Purged mock contract and obligation fallbacks from `Obligations.tsx`, `Contracts.tsx`, and `ContractOverview.tsx`. Handled empty states and backend errors cleanly without fabricating mock data.
+  4. **Obligation to Contract Deterministic Navigation:** Ensured obligation list items link directly to actual contract UUIDs (`/contracts/${ob.contractId}`) without falling back to mock IDs or defaulting to arbitrary mock contracts.
+  5. **Compare Matrix Real Data & 2-10 Selection:** Removed hardcoded `fallbackCategories` and `mockContracts` from `Compare.tsx`. Expanded contract selection to support 2 to 10 contracts (removing the rigid 5-contract ceiling and allowing full deselection). Rendered side-by-side variance matrix directly from `ContractComparisonResponse`.
+  6. **Analyst Single vs Cross Query Routing:** Preserved the strict backend API signature (`POST /analyst/contracts/{id}/query` for 1 selected contract; `POST /analyst/query/cross` for 2–10 contracts) via dynamic routing in `analystApi.query` and `Analyst.tsx`, maintaining Pydantic validation integrity.
+- **Context:** User identified 6 concrete functional and UI disconnects between the frontend and the real database/backend.
+- **Why this decision was made:** Adheres to Mandatory Rules 1, 2, 3, 7, 8, and 12. Connects all views to genuine PostgreSQL state, removes deceptive mock fallbacks, and guarantees authentic evidence-first contract intelligence.
+- **Alternatives considered:** Weakening backend schema validation on `/analyst/query` to accept 1 contract; replacing broken mock data with newer mock datasets.
+- **Why alternatives were rejected:** Explicitly prohibited by master instructions. Weakening backend schemas compromises type safety and breaks existing API contracts.
+- **Consequences / Trade-offs:** If a contract was uploaded prior to PDF archiving or lacks raw files, the PDF tab displays an authentic 404 message ("Original PDF not stored for this contract") rather than a fake document.
+- **Phase:** Phase 21 Post-Audit
+- **Date:** 2026-09-17
+
+---
+
 
 
 

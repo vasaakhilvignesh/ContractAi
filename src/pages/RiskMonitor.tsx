@@ -2,8 +2,8 @@
 import { useNavigate } from "react-router-dom";
 import { contractsApi } from "../api/services";
 import type { ContractResponse, RiskSignalResponse } from "../api/types";
-import { risks as mockRisks } from "../data/mock";
 import { RiskBadge, StatusBadge } from "../components/ui/Badge";
+import { ApiError } from "../api/client";
 
 export default function RiskMonitor() {
   const navigate = useNavigate();
@@ -12,8 +12,11 @@ export default function RiskMonitor() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [allRisks, setAllRisks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     contractsApi
       .list({ limit: 50 })
       .then(async (contractsRes) => {
@@ -22,7 +25,7 @@ export default function RiskMonitor() {
             contractsApi
               .getRisks(c.id)
               .then((res) =>
-                res.signals.map((r: RiskSignalResponse) => ({
+                (res.signals || []).map((r: RiskSignalResponse) => ({
                   id: r.id,
                   contractId: r.contract_id,
                   contractName: c.title,
@@ -44,18 +47,14 @@ export default function RiskMonitor() {
           );
 
           const results = await Promise.all(riskPromises);
-          const flattened = results.flat();
-          if (flattened.length > 0) {
-            setAllRisks(flattened);
-          } else {
-            setAllRisks(mockRisks);
-          }
+          setAllRisks(results.flat());
         } else {
-          setAllRisks(mockRisks);
+          setAllRisks([]);
         }
       })
-      .catch(() => {
-        setAllRisks(mockRisks);
+      .catch((err: unknown) => {
+        setError(err instanceof ApiError ? err.message : "Failed to load risk signals from backend.");
+        setAllRisks([]);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -85,6 +84,12 @@ export default function RiskMonitor() {
           </p>
         </div>
       </div>
+
+      {error && (
+        <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-4 gap-3 mb-6">
@@ -169,7 +174,9 @@ export default function RiskMonitor() {
                   {filtered.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-12 text-center text-slate-400 text-xs">
-                        No risk signals match the selected filters.
+                        {allRisks.length === 0
+                          ? "No risk signals detected yet. Upload and analyze contracts to run deterministic risk rules."
+                          : "No risk signals match the selected filters."}
                       </td>
                     </tr>
                   ) : (

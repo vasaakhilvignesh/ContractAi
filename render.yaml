@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # ContractIQ — Render Blueprint (Phase 20D)
 #
 # Declarative deployment specification for:
@@ -14,8 +14,8 @@ services:
     name: contractiq-api
     runtime: python
     rootDir: backend
-    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt && alembic upgrade head"
-    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port "
+    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
     healthCheckPath: /health/liveness
     envVars:
       - key: APP_ENV
@@ -29,10 +29,7 @@ services:
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: CORS_ORIGINS
-        fromService:
-          type: web
-          name: contractiq-web
-          property: url
+        sync: false
 
   # ----------------------------------------------------------
   # Frontend Static Site
@@ -48,7 +45,4 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: contractiq-api
-          property: url
+        sync: false

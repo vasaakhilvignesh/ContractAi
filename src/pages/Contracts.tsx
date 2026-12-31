@@ -1,8 +1,7 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { contractsApi } from "../api/services";
 import type { ContractResponse } from "../api/types";
-import { contracts as mockContracts } from "../data/mock";
 import { RiskBadge, StatusBadge } from "../components/ui/Badge";
 
 export default function Contracts() {
@@ -38,12 +37,11 @@ export default function Contracts() {
           }));
           setContractsList(mapped);
         } else {
-          setContractsList(mockContracts);
+          setContractsList([]);
         }
       })
       .catch(() => {
-        // Fallback to mock data if API is not yet loaded with records
-        setContractsList(mockContracts);
+        setContractsList([]);
       })
       .finally(() => setLoading(false));
   }, []);

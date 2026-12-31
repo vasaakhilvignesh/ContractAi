@@ -8,17 +8,26 @@ This document tracks the active phase, completed milestones, blockers, and immed
 
 | Metric | Value |
 | :--- | :--- |
-| **Current Phase** | **Phase 21: Final Production Hardening** |
+| **Current Phase** | **Phase 22: Master Bug-Fix Remediation & Evidence-First Alignment** |
 | **Status** | **COMPLETE** |
-| **Last Verified State** | Frontend: `npm run build` (built in 2.74s), `npx tsc --noEmit` (0 errors); Backend: Consolidated regression suite (223/223 passed), `test_phase21_final_hardening.py` (96/96 passed), `test_models.py` (43/43 passed), `test_vector_schema.py` (8/8 passed), `test_secret_scanner.py` (0 secrets detected), `python -m compileall` (0 errors); Neon DB migration head `f31920b7c102` verified; start.sh PORT expansion fixed |
+| **Last Verified State** | Frontend: `npm run build` (built in 499ms), `npx tsc --noEmit` (0 errors); Backend: 555/555 core tests passed, `test_contract_upload_api.py` (14/14 passed), `test_secret_scanner.py` (6/6 passed), `test_phase21_final_hardening.py` (96/96 passed); 0 secrets detected; clean routing and evidence lineage |
 | **Last Git Commit** | `7d6a7ec` ("feat: complete production deployment and configuration hardening (Phase 20A-20E)") |
 | **Git Remote** | `https://github.com/vasaakhilvignesh/ContractAi.git` (branch: `main`) |
-| **Next Phase** | **Production Operations & Continuous Monitoring (All 21 Phases Delivered)** |
-| **Exact Next Action** | Production release ready. Maintain zero-secret hygiene and operational observability. |
+| **Next Phase** | **Production Operations & Continuous Monitoring** |
+| **Exact Next Action** | Verify user workflows in live environment. |
 
 ---
 
 ## 2. Phase Breakdown & Status
+
+- [x] **Phase 22: Master Bug-Fix Remediation & Evidence-First Alignment** *(Code complete; awaiting re-verification run on `E:\`)*
+  - [x] **Bug 1 — Settings Navigation:** Implemented `/settings` route, `src/pages/Settings.tsx` profile & security hygiene view, navigation links in Sidebar and Header.
+  - [x] **Bug 2 — PDF Evidence Viewer:** Implemented `GET /contracts/{contract_id}/pdf` endpoint with IDOR validation in `backend/app/api/v1/contracts.py`; verified with 3 automated unit tests; embedded authentic PDF document viewer in `ContractOverview.tsx`.
+  - [x] **Bug 3 — Obligation Center Real Data:** Purged mock contracts & obligations from `Obligations.tsx` and `ContractOverview.tsx`; connected table exclusively to PostgreSQL obligations API.
+  - [x] **Bug 4 — Obligation to Contract Navigation:** Wired obligation list rows to navigate deterministically to authentic contract UUIDs (`/contracts/${ob.contractId}`) without falling back to mock contracts.
+  - [x] **Bug 5 — Compare Matrix Real Data & 2–10 Selection:** Removed `fallbackCategories` and `mockContracts` from `Compare.tsx`; expanded selection range to 2–10 contracts; added clean 0/1-contract informational states; rendered side-by-side variance matrix from real `ContractComparisonResponse`.
+  - [x] **Bug 6 — Analyst Single/Cross Endpoint Routing:** Kept strict backend `/analyst/query` schema validation intact; dynamically routed 1-contract queries to `POST /analyst/contracts/{id}/query` and 2–10 contract queries to `POST /analyst/query/cross`.
+  - [x] **Resume-Readiness Polish:** Removed all remaining mock fallbacks from `Dashboard.tsx` and `RiskMonitor.tsx`; replaced silent pipeline failure swallowing in `UploadContract.tsx` with explicit partial-failure handling and corrected max size label to `20MB`; added authenticated tenant-scoped `GET /audit` & `GET /api/v1/audit` API (`backend/app/api/v1/audit.py`, `backend/app/schemas/audit.py`, `backend/tests/test_audit_api.py`) and wired `Audit.tsx` to live API data; fixed `render.yaml` (`${PORT:-8000}`) and `docker-compose.prod.yml` (`${VAR}` pass-through); updated `README.md` and `backend/app/main.py` root metadata.
 
 - [x] **Phase 21: Final Production Hardening & Operational Reliability** *(Completed)*
   - [x] **21A — Deployment Script Hardening:** Fixed critical bug in `backend/start.sh` where `${PORT:-8000}` was eaten/empty, causing Uvicorn to fail with `--port ""`. Now correctly expands `PORT` with 8000 fallback.

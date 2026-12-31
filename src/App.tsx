@@ -1,4 +1,4 @@
-﻿import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import { AuthProvider } from "./context/AuthContext";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
@@ -15,6 +15,7 @@ import RiskMonitor from "./pages/RiskMonitor";
 import Compare from "./pages/Compare";
 import Analyst from "./pages/Analyst";
 import Audit from "./pages/Audit";
+import Settings from "./pages/Settings";
 
 export default function App() {
   return (
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="/compare" element={<Compare />} />
             <Route path="/analyst" element={<Analyst />} />
             <Route path="/audit" element={<Audit />} />
+            <Route path="/settings" element={<Settings />} />
           </Route>
 
           {/* Fallback */}

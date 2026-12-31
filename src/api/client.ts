@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ContractIQ — Frontend API Client
  * 
  * Centralized HTTP client communicating with FastAPI backend:
@@ -7,7 +7,7 @@
  * - Session expiration notification
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 export class ApiError extends Error {
   public status: number;
